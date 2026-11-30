@@ -61,7 +61,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const localizedFestivalRoutes: MetadataRoute.Sitemap = TOOLS_REGISTRY
     .filter((tool) => tool.category === 'Festival')
     .map((tool) => ({
-      url: siteRoot + localizedToolPath('hi', tool.slug),
+      url: withTrailingSlash(siteRoot + localizedToolPath('hi', tool.slug)),
       lastModified: now,
       changeFrequency: 'weekly' as const,
       priority: 0.78,
