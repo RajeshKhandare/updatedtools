@@ -11,14 +11,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // SITE_URL has a safe production-domain fallback. Do not emit an empty
   // sitemap when a deployment environment omits NEXT_PUBLIC_SITE_URL.
   const siteRoot = SITE_URL.replace(/\/+$/, '');
-  const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: withTrailingSlash(siteRoot), lastModified: now, changeFrequency: 'daily', priority: 1 },
-    { url: withTrailingSlash(siteRoot + '/tools'), lastModified: now, changeFrequency: 'weekly', priority: 0.95 },
-    { url: withTrailingSlash(siteRoot + '/about'), lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-    { url: withTrailingSlash(siteRoot + '/contact'), lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
-    { url: withTrailingSlash(siteRoot + '/privacy-policy'), lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
-    { url: withTrailingSlash(siteRoot + '/terms'), lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
+    { url: withTrailingSlash(siteRoot), changeFrequency: 'daily', priority: 1 },
+    { url: withTrailingSlash(siteRoot + '/tools'), changeFrequency: 'weekly', priority: 0.95 },
+    { url: withTrailingSlash(siteRoot + '/about'), changeFrequency: 'monthly', priority: 0.7 },
+    { url: withTrailingSlash(siteRoot + '/contact'), changeFrequency: 'monthly', priority: 0.6 },
+    { url: withTrailingSlash(siteRoot + '/privacy-policy'), changeFrequency: 'yearly', priority: 0.4 },
+    { url: withTrailingSlash(siteRoot + '/terms'), changeFrequency: 'yearly', priority: 0.4 },
   ];
 
   const toolRoutes: MetadataRoute.Sitemap = TOOLS_REGISTRY.map((tool) => ({
@@ -31,18 +30,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const localizedStaticRoutes: MetadataRoute.Sitemap = INDEXABLE_LOCALES
     .filter((locale) => locale.code !== 'en')
     .flatMap((locale) => [
-      { url: withTrailingSlash(siteRoot + '/' + locale.code), lastModified: now, changeFrequency: 'daily' as const, priority: 0.9 },
-      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/tools'), lastModified: now, changeFrequency: 'weekly' as const, priority: 0.85 },
-      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/about'), lastModified: now, changeFrequency: 'monthly' as const, priority: 0.7 },
-      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/contact'), lastModified: now, changeFrequency: 'monthly' as const, priority: 0.6 },
-      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/privacy-policy'), lastModified: now, changeFrequency: 'yearly' as const, priority: 0.4 },
-      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/terms'), lastModified: now, changeFrequency: 'yearly' as const, priority: 0.4 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code), changeFrequency: 'daily' as const, priority: 0.9 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/tools'), changeFrequency: 'weekly' as const, priority: 0.85 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/about'), changeFrequency: 'monthly' as const, priority: 0.7 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/contact'), changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/privacy-policy'), changeFrequency: 'yearly' as const, priority: 0.4 },
+      { url: withTrailingSlash(siteRoot + '/' + locale.code + '/terms'), changeFrequency: 'yearly' as const, priority: 0.4 },
     ]);
 
   const navratriDayRoutes: MetadataRoute.Sitemap = [
     ...Array.from({ length: 9 }, (_, i) => withTrailingSlash(siteRoot + '/tools/navratri-colors-2026/day-' + (i + 1))),
     ...['hi'].flatMap((locale) => Array.from({ length: 9 }, (_, i) => withTrailingSlash(siteRoot + '/' + locale + '/tools/navratri-colors-2026/day-' + (i + 1)))),
-  ].map((url) => ({ url, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.78 }));
+  ].map((url) => ({ url, changeFrequency: 'weekly' as const, priority: 0.78 }));
 
   const localizedRoutes: MetadataRoute.Sitemap = INDEXABLE_LOCALES
     .filter((locale) => locale.code !== 'en')
