@@ -49,7 +49,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .filter((locale) => locale.code !== 'en')
     .flatMap((locale) =>
       TOOLS_REGISTRY.filter((tool) => tool.category !== 'Festival').map((tool) => ({
-        url: siteRoot + localizedToolPath(locale.code, tool.slug),
+        url: withTrailingSlash(siteRoot + localizedToolPath(locale.code, tool.slug)),
         lastModified: now,
         changeFrequency: 'weekly' as const,
         priority: 0.75,
