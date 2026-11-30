@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { TOOLS_REGISTRY } from '@/data/toolsRegistry';
-import { SITE_URL, SITE_URL_CONFIGURED } from '@/config/site';
+import { SITE_URL } from '@/config/site';
 import { INDEXABLE_LOCALES, localizedToolPath } from '@/data/internationalSeo';
 
 export const dynamic = 'force-static';
@@ -8,10 +8,9 @@ export const dynamic = 'force-static';
 const withTrailingSlash = (url: string) => url.endsWith('/') ? url : url + '/';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  if (!SITE_URL_CONFIGURED) return [];
-
-  // Normalize the configured origin once; Cloudflare env values may include a trailing slash.
-  const siteRoot = SITE_URL.replace(/\/+$/, '');
+  // SITE_URL has a safe production-domain fallback. Do not emit an empty
+  // sitemap when a deployment environment omits NEXT_PUBLIC_SITE_URL.
+  const siteRoot = SITE_URL.replace(/\\/+$/, '');
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: withTrailingSlash(siteRoot), lastModified: now, changeFrequency: 'daily', priority: 1 },
