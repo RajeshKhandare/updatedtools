@@ -22,7 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const toolRoutes: MetadataRoute.Sitemap = TOOLS_REGISTRY.map((tool) => ({
     url: withTrailingSlash(siteRoot + '/tools/' + tool.slug),
-    lastModified: now,
     changeFrequency: 'weekly' as const,
     priority: 0.85,
   }));
@@ -48,7 +47,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .flatMap((locale) =>
       TOOLS_REGISTRY.filter((tool) => tool.category !== 'Festival').map((tool) => ({
         url: withTrailingSlash(siteRoot + localizedToolPath(locale.code, tool.slug)),
-        lastModified: now,
         changeFrequency: 'weekly' as const,
         priority: 0.75,
       }))
@@ -60,7 +58,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .filter((tool) => tool.category === 'Festival')
     .map((tool) => ({
       url: withTrailingSlash(siteRoot + localizedToolPath('hi', tool.slug)),
-      lastModified: now,
       changeFrequency: 'weekly' as const,
       priority: 0.78,
     }));
