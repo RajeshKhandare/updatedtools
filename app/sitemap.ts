@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const siteRoot = SITE_URL.replace(/\\/+$/, '');
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: SITE_URL, lastModified: now, changeFrequency: 'daily', priority: 1 },
+    { url: withTrailingSlash(siteRoot), lastModified: now, changeFrequency: 'daily', priority: 1 },
     { url: withTrailingSlash(siteRoot + '/tools'), lastModified: now, changeFrequency: 'weekly', priority: 0.95 },
     { url: withTrailingSlash(siteRoot + '/about'), lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: withTrailingSlash(siteRoot + '/contact'), lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
