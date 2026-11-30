@@ -11,7 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   if (!SITE_URL_CONFIGURED) return [];
 
   // Normalize the configured origin once; Cloudflare env values may include a trailing slash.
-  const siteRoot = SITE_URL.replace(/\\/+$/, '');
+  const siteRoot = SITE_URL.replace(/\/+$/, '');
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: withTrailingSlash(siteRoot), lastModified: now, changeFrequency: 'daily', priority: 1 },
