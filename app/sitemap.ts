@@ -10,7 +10,7 @@ const withTrailingSlash = (url: string) => url.endsWith('/') ? url : url + '/';
 export default function sitemap(): MetadataRoute.Sitemap {
   // SITE_URL has a safe production-domain fallback. Do not emit an empty
   // sitemap when a deployment environment omits NEXT_PUBLIC_SITE_URL.
-  const siteRoot = SITE_URL.replace(/\\/+$/, '');
+  const siteRoot = SITE_URL.replace(/\/+$/, '');
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: withTrailingSlash(siteRoot), lastModified: now, changeFrequency: 'daily', priority: 1 },
