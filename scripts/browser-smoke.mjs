@@ -389,12 +389,18 @@ async function testImage(page, slug, fixtures) {
       'Generate QR'
     );
 
-    await page.locator(
-      'img[alt="Generated QR code"]'
-    ).waitFor({
+    // The QR image alt text is localized by the active page locale.
+    // Assert the generated data URL instead of hard-coding English alt text.
+    const qrImage = page.locator('img[src^="data:image/"]');
+    await qrImage.waitFor({
       state: 'visible',
       timeout: 30000,
     });
+    const qrSource = await qrImage.getAttribute('src');
+    assert(
+      qrSource && qrSource.startsWith('data:image/'),
+      slug + ': QR code output was not generated'
+    );
 
     return;
   }
