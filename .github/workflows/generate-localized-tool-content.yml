@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - cloudflare-test
-    paths-ignore:
-      - data/generatedLocalizedToolSeo.ts
-      - scripts/browser-smoke.mjs
-      - app/layout.tsx
-      - .github/workflows/**
+    paths:
+      - data/toolsRegistry.ts
+      - data/toolSeo.ts
+      - data/internationalSeo.ts
+      - data/internationalLocalization.ts
+      - scripts/generate-localized-tool-seo.ts
+      - package.json
+      - package-lock.json
   workflow_dispatch:
 
 permissions:
