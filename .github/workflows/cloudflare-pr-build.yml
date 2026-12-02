@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -30,6 +30,9 @@ jobs:
 
       - name: Verify international SEO foundation
         run: npm run verify:international-seo
+
+      - name: Validate browser smoke test syntax
+        run: node --check scripts/browser-smoke.mjs
 
       - name: Validate localized route smoke test syntax
         run: node --check scripts/localized-route-smoke.mjs
@@ -124,3 +127,8 @@ jobs:
         env:
           SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
         run: npm run verify:localized-routes
+
+      - name: Browser smoke test all 112 core tools on the PR preview
+        env:
+          SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
+        run: node scripts/browser-smoke.mjs
