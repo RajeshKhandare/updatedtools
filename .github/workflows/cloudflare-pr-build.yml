@@ -79,7 +79,7 @@ jobs:
                 const markerPrefix = '[cloudflare-bot-data]: #';
                 const markerIndex = (comment.body || '').indexOf(markerPrefix);
                 if (markerIndex < 0) continue;
-                const encoded = comment.body.slice(markerIndex + markerPrefix.length).trim().split(/\\r?\\n/)[0].split(' ')[0];
+                const encoded = comment.body.slice(markerIndex + markerPrefix.length).trim().split(String.fromCharCode(10))[0].split(' ')[0];
 
                 try {
                   const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
