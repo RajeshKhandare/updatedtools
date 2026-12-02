@@ -676,8 +676,7 @@ async function testCompiler(page, slug) {
     return;
   }
 
-  const output =
-    page.locator('pre').last();
+  const output = page.locator('[data-testid="compiler-output"]');
 
   const expectedText =
     slug === 'online-sql-runner'
@@ -692,9 +691,7 @@ async function testCompiler(page, slug) {
   const waitForExpectedOutput = async () => {
     await page.waitForFunction(
       (expected) => {
-        const pre = document.querySelectorAll('pre');
-        const node = pre[pre.length - 1];
-        const text = node?.textContent || '';
+        const text = document.querySelector('[data-testid="compiler-output"]')?.textContent || '';
         return (
           text.includes(expected) &&
           !text.startsWith('Submitting code to the configured execution runtime...') &&
@@ -725,7 +722,11 @@ async function testCompiler(page, slug) {
       await clickButton(page, /^(Run Code|Preview)$/);
       await waitForExpectedOutput();
     } else {
-      throw error;
+      const diagnostic = (await output.textContent()) || '';
+      throw new Error(
+        slug + ': expected "' + expectedText + '" but compiler output was: ' +
+        diagnostic.replace(/\\s+/g, ' ').slice(0, 1200)
+      );
     }
   }
 
@@ -1108,10 +1109,15 @@ async function testUniversal(page, slug, category) {
   // Target this tool engine's result, not arbitrary <pre> elements elsewhere
   // on the SEO-rich page. This remains stable if article content adds code samples.
   const result = page.locator('[data-testid="tool-output"]').last();
-  await result.waitFor({
-    state: 'visible',
-    timeout: 30000,
-  });
+  try {
+    await result.waitFor({ state: 'visible', timeout: 30000 });
+  } catch (error) {
+    const bodyText = (await page.locator('body').textContent()) || '';
+    throw new Error(
+      slug + ': output did not appear after Process. Page: ' +
+      bodyText.replace(/\\s+/g, ' ').slice(-1600)
+    );
+  }
 
   const text = (await result.textContent() || '')
     .replace(/\r\n/g, '\n')
