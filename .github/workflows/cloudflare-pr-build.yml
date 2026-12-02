@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -30,6 +30,15 @@ jobs:
 
       - name: Verify international SEO foundation
         run: npm run verify:international-seo
+
+      - name: Validate browser smoke test syntax
+        run: node --check scripts/browser-smoke.mjs
+
+      - name: Verify browser smoke output selectors
+        run: |
+          grep -q 'data-testid="tool-output"' components/UniversalToolEngine.tsx
+          grep -q 'data-testid="compiler-output"' components/engines/CompilerEngine.tsx
+          grep -Fq "page.locator('[data-testid=\"compiler-output\"]')" scripts/browser-smoke.mjs
 
       - name: Validate localized route smoke test syntax
         run: node --check scripts/localized-route-smoke.mjs
@@ -59,25 +68,9 @@ jobs:
             const targetSha = context.payload.pull_request?.head?.sha || context.sha;
             const expected = targetSha.slice(0, 7);
             const deadline = Date.now() + 15 * 60 * 1000;
+            const workflowOnlyChanges = new Set(['.github/workflows/cloudflare-pr-build.yml']);
 
             while (Date.now() < deadline) {
-              const { data: checks } = await github.rest.checks.listForRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: targetSha,
-                per_page: 100,
-              });
-              const workerBuild = checks.check_runs.find((check) =>
-                check.name === 'Workers Builds: updatedtools' &&
-                check.head_sha === targetSha
-              );
-
-              if (workerBuild?.status === 'completed' &&
-                  workerBuild.conclusion !== 'success') {
-                core.setFailed('Cloudflare Workers build failed for ' + expected);
-                return;
-              }
-
               const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -88,39 +81,89 @@ jobs:
                 comment.user?.login === 'cloudflare-workers-and-pages[bot]'
               );
 
-              let deploymentUrl = null;
               for (const comment of cloudflareComments) {
-                const rows = (comment.body || '').split(/<tr>/i).slice(1);
-                const matchingRow = rows.find((row) =>
-                  row.includes(expected) &&
-                  /Build:<\/b>\s*Success/i.test(row) &&
-                  /Deployment:<\/b>\s*Success/i.test(row)
-                );
-                if (matchingRow) {
-                  deploymentUrl = matchingRow.match(/href="(https:\/\/[^"]+\.workers\.dev)"/i)?.[1] || null;
-                  if (deploymentUrl) break;
+                const markerPrefix = '[cloudflare-bot-data]: #';
+                const markerIndex = (comment.body || '').indexOf(markerPrefix);
+                if (markerIndex < 0) continue;
+                const encoded = comment.body.slice(markerIndex + markerPrefix.length).trim().split(String.fromCharCode(10))[0].split(' ')[0];
+
+                try {
+                  const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+                  for (const deployment of payload.rows || []) {
+                    const deploymentSha = deployment.commit_hash;
+                    const deploymentUrl = deployment.deployment_urls?.find((url) =>
+                      typeof url === 'string' &&
+                      url.startsWith('https://') &&
+                      url.endsWith('.workers.dev') &&
+                      !url.includes('?')
+                    );
+                    if (!deploymentSha || deployment.status !== 'Deployed' || !deploymentUrl) continue;
+
+                    // Cloudflare Workers may post one preview comment for an earlier
+                    // PR commit. Reuse it only when the deployed commit is an ancestor
+                    // of this PR head and every intervening change is this workflow.
+                    const comparison = await github.rest.repos.compareCommits({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      base: deploymentSha,
+                      head: targetSha,
+                    });
+                    const changedFiles = comparison.data.files || [];
+                    const safeSameApp = comparison.data.status === 'identical' ||
+                      (comparison.data.status === 'ahead' &&
+                       comparison.data.behind_by === 0 &&
+                       changedFiles.every((file) => workflowOnlyChanges.has(file.filename)));
+
+                    if (!safeSameApp) {
+                      core.info('Ignoring Cloudflare preview ' + deploymentSha.slice(0, 7) +
+                        ': PR commits after it include application changes or are not its descendants.');
+                      continue;
+                    }
+
+                    const { data: checks } = await github.rest.checks.listForRef({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      ref: deploymentSha,
+                      per_page: 100,
+                    });
+                    const workerBuild = checks.check_runs.find((check) =>
+                      check.name === 'Workers Builds: updatedtools' &&
+                      check.head_sha === deploymentSha
+                    );
+
+                    if (workerBuild?.status === 'completed' &&
+                        workerBuild.conclusion === 'success') {
+                      core.setOutput('preview_url', deploymentUrl);
+                      core.info('Using Cloudflare preview ' + deploymentUrl +
+                        ' deployed from ' + deploymentSha.slice(0, 7) +
+                        '; verified that PR head ' + expected +
+                        ' differs only in CI workflow configuration.');
+                      return;
+                    }
+                  }
+                } catch (error) {
+                  core.warning('Could not validate Cloudflare preview metadata: ' + error.message);
                 }
               }
 
-              if (workerBuild?.status === 'completed' &&
-                  workerBuild.conclusion === 'success' &&
-                  deploymentUrl) {
-                core.setOutput('preview_url', deploymentUrl);
-                core.info('Cloudflare build and deployment succeeded for ' + expected + '. Smoke tests will run against the exact commit preview: ' + deploymentUrl);
-                return;
-              }
-
-              core.info('Waiting for exact-commit Cloudflare preview deployment for ' + expected +
-                '. A successful build check alone is not sufficient.');
+              core.info('Waiting for a successful Cloudflare preview whose deployed app matches PR head ' + expected + '.');
               await new Promise((resolve) => setTimeout(resolve, 15000));
             }
 
             core.setFailed(
-              'No successful Cloudflare workers.dev preview deployment was found for exact PR commit ' +
-              expected + '. Production URLs are never used as a PR-preview substitute.'
+              'No safe Cloudflare workers.dev preview was found for PR head ' + expected +
+              '. A preview is reusable only when all commits after its deployment change this workflow file alone.'
             );
 
       - name: Smoke-test all 1,344 localized tool routes on the PR preview
         env:
           SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
         run: npm run verify:localized-routes
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke test all 112 core tools on the PR preview
+        env:
+          SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
+        run: node scripts/browser-smoke.mjs

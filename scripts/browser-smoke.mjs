@@ -676,8 +676,7 @@ async function testCompiler(page, slug) {
     return;
   }
 
-  const output =
-    page.locator('pre').last();
+  const output = page.locator('[data-testid="compiler-output"]');
 
   const expectedText =
     slug === 'online-sql-runner'
@@ -692,9 +691,7 @@ async function testCompiler(page, slug) {
   const waitForExpectedOutput = async () => {
     await page.waitForFunction(
       (expected) => {
-        const pre = document.querySelectorAll('pre');
-        const node = pre[pre.length - 1];
-        const text = node?.textContent || '';
+        const text = document.querySelector('[data-testid="compiler-output"]')?.textContent || '';
         return (
           text.includes(expected) &&
           !text.startsWith('Submitting code to the configured execution runtime...') &&
@@ -725,7 +722,11 @@ async function testCompiler(page, slug) {
       await clickButton(page, /^(Run Code|Preview)$/);
       await waitForExpectedOutput();
     } else {
-      throw error;
+      const diagnostic = (await output.textContent()) || '';
+      throw new Error(
+        slug + ': expected "' + expectedText + '" but compiler output was: ' +
+        diagnostic.replace(/\\s+/g, ' ').slice(0, 1200)
+      );
     }
   }
 
@@ -1093,51 +1094,47 @@ async function testUniversal(page, slug, category) {
     return;
   }
 
-  const expectedInlineOutputs = {
+  const expectedOutputs = {
     'html-entity-encoder': '&lt;div&gt;hello&lt;/div&gt;',
     'css-minifier-cleaner': 'body{color:red;padding:10px;}',
     'clean-url-slug-generator': 'hello-toolployee-world',
     'alphabetical-line-sorter': 'apple\nMango\nzebra',
     'strip-html-tags': 'HelloWorld',
+    'url-component-encoder-decoder': 'hello%20world%3Fx%3D1',
+    'text-case-converter': 'HELLO WORLD',
+    'remove-duplicate-lines': 'b\na',
+    'reverse-text-mirror-tool': 'dlrow olleh',
   };
 
-  if (expectedInlineOutputs[slug]) {
-    const expected = expectedInlineOutputs[slug];
-    await page.waitForFunction(
-      (value) => (document.body?.textContent || '').includes(value),
-      expected,
-      { timeout: 30000 }
+  // Target this tool engine's result, not arbitrary <pre> elements elsewhere
+  // on the SEO-rich page. This remains stable if article content adds code samples.
+  const result = page.locator('[data-testid="tool-output"]').last();
+  try {
+    await result.waitFor({ state: 'visible', timeout: 30000 });
+  } catch (error) {
+    const bodyText = (await page.locator('body').textContent()) || '';
+    throw new Error(
+      slug + ': output did not appear after Process. Page: ' +
+      bodyText.replace(/\\s+/g, ' ').slice(-1600)
     );
-    const body = await page.locator('body').textContent();
-    assert(
-      body.includes(expected),
-      slug + ': expected output was not rendered: ' + body
-    );
-    return;
   }
 
-  const result =
-    page.locator(
-      'pre'
-    ).last();
+  const text = (await result.textContent() || '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  const expected = expectedOutputs[slug];
 
-  await result.waitFor({
-    state: 'visible',
-    timeout: 30000,
-  });
-
-  const text =
-    await result.textContent();
-
-  assert(
-    text &&
-      !text.startsWith(
-        'Error:'
-      ),
-    slug +
-      ': tool returned an error: ' +
-      text
-  );
+  if (expected !== undefined) {
+    assert(
+      text.includes(expected),
+      slug + ': expected output "' + expected + '" but received: ' + text
+    );
+  } else {
+    assert(
+      text.length > 0 && !text.startsWith('Error:'),
+      slug + ': tool returned an empty or error result: ' + text
+    );
+  }
 }
 
 async function main() {

@@ -303,7 +303,7 @@ export default function CompilerEngine({ toolSlug, toolName, locale = 'en' }: { 
               <Terminal className="h-3.5 w-3.5 text-zinc-500" />
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest">{cui.consoleOutput}</span>
             </div>
-            <pre className="flex-1 text-emerald-400 whitespace-pre-wrap overflow-auto leading-relaxed">{output}</pre>
+            <pre data-testid="compiler-output" className="flex-1 text-emerald-400 whitespace-pre-wrap overflow-auto leading-relaxed">{output}</pre>
           </div>
         )}
       </div>
