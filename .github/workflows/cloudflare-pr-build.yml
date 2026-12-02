@@ -93,15 +93,28 @@ jobs:
 
               let deploymentUrl = null;
               for (const comment of cloudflareComments) {
-                const rows = (comment.body || '').split(/<tr>/i).slice(1);
-                const matchingRow = rows.find((row) =>
-                  row.includes(expected) &&
-                  /Build:<\/b>\s*Success/i.test(row) &&
-                  /Deployment:<\/b>\s*Success/i.test(row)
-                );
-                if (matchingRow) {
-                  deploymentUrl = matchingRow.match(/href="(https:\/\/[^"]+\.workers\.dev)"/i)?.[1] || null;
-                  if (deploymentUrl) break;
+                // Workers Git integration publishes structured deployment data
+                // in this marker. The current format uses status=Deployed and
+                // deployment_urls; it does not expose the old Build/Deployment
+                // table statuses used by Pages.
+                const marker = comment.body?.match(/\\[cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/);
+                if (!marker) continue;
+
+                try {
+                  const payload = JSON.parse(Buffer.from(marker[1], 'base64').toString('utf8'));
+                  const matchingDeployment = (payload.rows || []).find((row) =>
+                    row.commit_hash === targetSha &&
+                    row.status === 'Deployed'
+                  );
+                  const candidate = matchingDeployment?.deployment_urls?.find((url) =>
+                    /^https:\\/\\/[a-z0-9-]+\\.workers\\.dev$/i.test(url)
+                  );
+                  if (candidate) {
+                    deploymentUrl = candidate;
+                    break;
+                  }
+                } catch (error) {
+                  core.warning('Could not parse Cloudflare deployment metadata: ' + error.message);
                 }
               }
 
@@ -109,11 +122,11 @@ jobs:
                   workerBuild.conclusion === 'success' &&
                   deploymentUrl) {
                 core.setOutput('preview_url', deploymentUrl);
-                core.info('Cloudflare build and deployment succeeded for ' + expected + '. Smoke tests will run against the exact commit preview: ' + deploymentUrl);
+                core.info('Cloudflare Workers build and exact-commit preview deployment succeeded for ' + expected + ': ' + deploymentUrl);
                 return;
               }
 
-              core.info('Waiting for exact-commit Cloudflare preview deployment for ' + expected +
+              core.info('Waiting for exact-commit Cloudflare Workers preview deployment for ' + expected +
                 '. A successful build check alone is not sufficient.');
               await new Promise((resolve) => setTimeout(resolve, 15000));
             }
