@@ -154,6 +154,9 @@ jobs:
           SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
         run: npm run verify:localized-routes
 
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
       - name: Browser smoke test all 112 core tools on the PR preview
         env:
           SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
