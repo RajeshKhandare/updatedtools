@@ -97,17 +97,22 @@ jobs:
                 // in this marker. The current format uses status=Deployed and
                 // deployment_urls; it does not expose the old Build/Deployment
                 // table statuses used by Pages.
-                const marker = comment.body?.match(/\\[cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/);
-                if (!marker) continue;
+                const markerPrefix = '[cloudflare-bot-data]: #';
+                const markerIndex = (comment.body || '').indexOf(markerPrefix);
+                if (markerIndex < 0) continue;
+                const encoded = comment.body.slice(markerIndex + markerPrefix.length).trim().split(/\\s/)[0];
 
                 try {
-                  const payload = JSON.parse(Buffer.from(marker[1], 'base64').toString('utf8'));
+                  const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
                   const matchingDeployment = (payload.rows || []).find((row) =>
                     row.commit_hash === targetSha &&
                     row.status === 'Deployed'
                   );
                   const candidate = matchingDeployment?.deployment_urls?.find((url) =>
-                    /^https:\\/\\/[a-z0-9-]+\\.workers\\.dev$/i.test(url)
+                    typeof url === 'string' &&
+                    url.startsWith('https://') &&
+                    url.endsWith('.workers.dev') &&
+                    !url.includes('?')
                   );
                   if (candidate) {
                     deploymentUrl = candidate;
