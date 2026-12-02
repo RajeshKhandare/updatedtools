@@ -1093,51 +1093,42 @@ async function testUniversal(page, slug, category) {
     return;
   }
 
-  const expectedInlineOutputs = {
+  const expectedOutputs = {
     'html-entity-encoder': '&lt;div&gt;hello&lt;/div&gt;',
     'css-minifier-cleaner': 'body{color:red;padding:10px;}',
     'clean-url-slug-generator': 'hello-toolployee-world',
     'alphabetical-line-sorter': 'apple\nMango\nzebra',
     'strip-html-tags': 'HelloWorld',
+    'url-component-encoder-decoder': 'hello%20world%3Fx%3D1',
+    'text-case-converter': 'HELLO WORLD',
+    'remove-duplicate-lines': 'b\na',
+    'reverse-text-mirror-tool': 'dlrow olleh',
   };
 
-  if (expectedInlineOutputs[slug]) {
-    const expected = expectedInlineOutputs[slug];
-    await page.waitForFunction(
-      (value) => (document.body?.textContent || '').includes(value),
-      expected,
-      { timeout: 30000 }
-    );
-    const body = await page.locator('body').textContent();
-    assert(
-      body.includes(expected),
-      slug + ': expected output was not rendered: ' + body
-    );
-    return;
-  }
-
-  const result =
-    page.locator(
-      'pre'
-    ).last();
-
+  // Target this tool engine's result, not arbitrary <pre> elements elsewhere
+  // on the SEO-rich page. This remains stable if article content adds code samples.
+  const result = page.locator('[data-testid="tool-output"]').last();
   await result.waitFor({
     state: 'visible',
     timeout: 30000,
   });
 
-  const text =
-    await result.textContent();
+  const text = (await result.textContent() || '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  const expected = expectedOutputs[slug];
 
-  assert(
-    text &&
-      !text.startsWith(
-        'Error:'
-      ),
-    slug +
-      ': tool returned an error: ' +
-      text
-  );
+  if (expected !== undefined) {
+    assert(
+      text.includes(expected),
+      slug + ': expected output "' + expected + '" but received: ' + text
+    );
+  } else {
+    assert(
+      text.length > 0 && !text.startsWith('Error:'),
+      slug + ': tool returned an empty or error result: ' + text
+    );
+  }
 }
 
 async function main() {
