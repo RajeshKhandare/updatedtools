@@ -645,7 +645,7 @@ ${ui.universal.lines}: ${value?value.split(/\r?\n/).length:0}`;
       </div>
 
       {result&&(
-        <pre className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4 text-xs whitespace-pre-wrap overflow-auto">
+        <pre data-testid="tool-output" className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4 text-xs whitespace-pre-wrap overflow-auto">
           {result}
         </pre>
       )}
