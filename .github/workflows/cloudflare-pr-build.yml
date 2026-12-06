@@ -68,7 +68,10 @@ jobs:
             const targetSha = context.payload.pull_request?.head?.sha || context.sha;
             const expected = targetSha.slice(0, 7);
             const deadline = Date.now() + 15 * 60 * 1000;
-            const workflowOnlyChanges = new Set(['.github/workflows/cloudflare-pr-build.yml']);
+            const safeVerificationChanges = new Set([
+              '.github/workflows/cloudflare-pr-build.yml',
+              'scripts/browser-smoke.mjs',
+            ]);
 
             while (Date.now() < deadline) {
               const { data: comments } = await github.rest.issues.listComments({
@@ -112,7 +115,7 @@ jobs:
                     const safeSameApp = comparison.data.status === 'identical' ||
                       (comparison.data.status === 'ahead' &&
                        comparison.data.behind_by === 0 &&
-                       changedFiles.every((file) => workflowOnlyChanges.has(file.filename)));
+                       changedFiles.every((file) => safeVerificationChanges.has(file.filename)));
 
                     if (!safeSameApp) {
                       core.info('Ignoring Cloudflare preview ' + deploymentSha.slice(0, 7) +
