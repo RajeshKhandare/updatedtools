@@ -121,22 +121,37 @@ async function executeCode(request: Request, env: Env) {
           cpu_time_limit: 5,
           wall_time_limit: 8,
           memory_limit: 256000,
-          max_processes: 20,
+          max_processes_and_or_threads: 20,
         }),
       },
     );
 
-    const created = await submission.json().catch(() => null) as {
-      token?: unknown;
-      error?: unknown;
-    } | null;
+    const responseBody = await submission.text();
+    let created: { token?: unknown; error?: unknown } | null = null;
+    try {
+      created = JSON.parse(responseBody) as { token?: unknown; error?: unknown };
+    } catch {
+      // Preserve a short upstream response detail for diagnostics below.
+    }
 
     if (!submission.ok || !created?.token) {
-      const detail =
+      const upstreamDetail =
         typeof created?.error === 'string'
           ? created.error
-          : 'Execution service is unavailable.';
-      return json({ error: detail }, 502);
+          : responseBody.trim().slice(0, 500);
+      const detail = upstreamDetail || 'No response body was returned by Judge0.';
+      const status = submission.status === 503 ? 503 : 502;
+      const retryAfter = submission.headers.get('Retry-After');
+      return json(
+        {
+          error: 'Judge0 submission failed (HTTP ' + submission.status + '): ' + detail,
+        },
+        status,
+        {
+          'Cache-Control': 'no-store',
+          ...(retryAfter ? { 'Retry-After': retryAfter } : {}),
+        },
+      );
     }
 
     const token = String(created.token);
