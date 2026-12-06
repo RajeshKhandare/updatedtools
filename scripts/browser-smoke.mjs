@@ -1235,7 +1235,7 @@ async function main() {
       const response =
         await page.goto(
           BASE_URL +
-            '/tools/' +
+            '/en/tools/' +
             tool.slug,
           {
             waitUntil:
