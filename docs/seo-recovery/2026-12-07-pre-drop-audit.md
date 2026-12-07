@@ -48,3 +48,17 @@ Recover the site's pre-26 October 2026 search visibility behavior without discar
 
 ## Current decision
 No production rollback is recommended yet. Preserve PR #34 and later fixes. A full rollback of PRs #23-#25 is unsafe because it would remove legitimate improvements and may regress localized content.
+
+## New deployment evidence (verified from GitHub checks)
+
+1. PRs #23, #24, and #25 were merged into `cloudflare-test` on 2026-10-24 at approximately 09:21 UTC. PRs #26-#29 were also merged on 2026-10-24, between 09:56 and 11:36 UTC.
+2. Commit `db71f99acc8f92bff25a2cf84e77b39e7818eb8b` has a successful Cloudflare check named `Workers Builds: updatedtools`, started/completed at 2026-10-24 12:00:44 UTC. Its check details URL is under the Cloudflare `production/builds` path.
+3. The repository's `Build Check` workflow for that same SHA completed successfully at 2026-10-24 12:03:29 UTC. The workflow source explicitly polls `https://toolployee.com/api/build-version` and only passes after the live production endpoint reports the exact expected `cloudflare-test` commit SHA. This is strong evidence that production was serving `db71f99acc8f92bff25a2cf84e77b39e7818eb8b` at that verification time.
+4. This SHA is after the merges of PRs #23-#29 and includes those changes in its ancestry. Therefore, the October 26 impressions decline occurred after the SEO expansion had reached production; the timing hypothesis is now stronger, but causation is still not established.
+5. A later Cloudflare check for `6711cb9dabb56e294a640c639718016aa64003ee` is also under the `production/builds` path on 2026-11-09 09:23:56 UTC. This corresponds to the PR #34 merge and establishes a later production build. PR #34's fixes should remain preserved.
+6. The generated-content commit `07c534aefcbdcef98a6db0dbe98217b12b4406b5` has a Cloudflare check dated 2026-11-04, but its details URL is under a PR preview path (`production/previews/fix-seo-canonical-sitemap-trailing-slash`), not the production build path. Do not mistake that preview check for proof of a production deployment.
+
+### Deployment conclusion
+- **Verified production SHA at the October 24 verification point:** `db71f99acc8f92bff25a2cf84e77b39e7818eb8b`.
+- **Verified later production build:** `6711cb9dabb56e294a640c639718016aa64003ee` on November 9.
+- **Not yet verified:** whether any manual Cloudflare deployment or non-GitHub production change occurred between these recorded checks; and the exact currently-live SHA as of 2026-12-07. The Cloudflare dashboard's full deployment history or a live `/api/build-version` response is still needed to close that gap.
