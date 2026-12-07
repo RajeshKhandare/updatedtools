@@ -90,14 +90,16 @@ jobs:
 
               let deploymentUrl = null;
               for (const comment of cloudflareComments) {
-                const rows = (comment.body || '').split(/<tr>/i).slice(1);
+                const body = comment.body || '';
+                const rows = [...body.matchAll(/<tr>([\\s\\S]*?)<\\/tr>/gi)]
+                  .map((match) => match[1]);
                 const matchingRow = rows.find((row) =>
                   row.includes(expected) &&
-                  /Build:<\/b>\s*Success/i.test(row) &&
-                  /Deployment:<\/b>\s*Success/i.test(row)
+                  /Deployed/i.test(row)
                 );
+
                 if (matchingRow) {
-                  deploymentUrl = matchingRow.match(/href="(https:\/\/[^"]+\.workers\.dev)"/i)?.[1] || null;
+                  deploymentUrl = matchingRow.match(/href="(https:\\/\\/[^"]+\\.workers\\.dev)"/i)?.[1] || null;
                   if (deploymentUrl) break;
                 }
               }
@@ -106,12 +108,12 @@ jobs:
                   workerBuild.conclusion === 'success' &&
                   deploymentUrl) {
                 core.setOutput('preview_url', deploymentUrl);
-                core.info('Cloudflare build and deployment succeeded for ' + expected + '. Smoke tests will run against the exact commit preview: ' + deploymentUrl);
+                core.info('Cloudflare build and preview deployment succeeded for ' + expected + ': ' + deploymentUrl);
                 return;
               }
 
               core.info('Waiting for exact-commit Cloudflare preview deployment for ' + expected +
-                '. A successful build check alone is not sufficient.');
+                '. Production URLs are never used as a PR-preview substitute.');
               await new Promise((resolve) => setTimeout(resolve, 15000));
             }
 
