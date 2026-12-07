@@ -91,7 +91,7 @@ jobs:
               let deploymentUrl = null;
               for (const comment of cloudflareComments) {
                 const body = comment.body || '';
-                const rows = [...body.matchAll(/<tr>([\\s\\S]*?)<\\/tr>/gi)]
+                const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/gi)]
                   .map((match) => match[1]);
                 const matchingRow = rows.find((row) =>
                   row.includes(expected) &&
@@ -99,7 +99,7 @@ jobs:
                 );
 
                 if (matchingRow) {
-                  deploymentUrl = matchingRow.match(/href="(https:\\/\\/[^"]+\\.workers\\.dev)"/i)?.[1] || null;
+                  deploymentUrl = matchingRow.match(/href="(https:\/\/[^"]+\.workers\.dev)"/i)?.[1] || null;
                   if (deploymentUrl) break;
                 }
               }
