@@ -1,8 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import fs from 'node:fs';
+import path from 'node:path';
 
+const LOCAL_EXPORT = process.env.SMOKE_LOCAL_EXPORT === '1';
 const BASE_URL = (
   process.env.SMOKE_BASE_URL ||
-  'https://updatedtools.rajeshkhandare788.workers.dev'
+  'https://toolployee.com'
 ).replace(/\/$/, '');
 
 const LOCALES = [
@@ -12,7 +15,6 @@ const LOCALES = [
 
 // English is the default site locale and intentionally uses /tools/*. Other locales use /<locale>/tools/*.
 
-const fs = await import('node:fs');
 const registrySource = fs.readFileSync('data/toolsRegistry.ts', 'utf8');
 const TOOL_SLUGS = [...registrySource.matchAll(/slug:\s*'([^']+)'[\s\S]*?category:\s*'([^']+)'/g)]
   .filter(([, , category]) => category !== 'Festival')
@@ -25,30 +27,37 @@ function assert(condition, message) {
 async function check(url, locale) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const response = await fetch(url, {
-        redirect: 'follow',
-        signal: AbortSignal.timeout(20000),
-        headers: { 'user-agent': 'Toolployee-localized-route-smoke/1.0' },
-      });
-
-      const html = await response.text();
-
-      assert(response.ok, `${url}: HTTP ${response.status}`);
+      let html;
+      if (LOCAL_EXPORT) {
+        const routePath = new URL(url).pathname.replace(/^\/+|\/+$/g, '');
+        const htmlPath = path.join(process.cwd(), 'out', routePath, 'index.html');
+        assert(fs.existsSync(htmlPath), `${url}: static export file is missing (${htmlPath})`);
+        html = fs.readFileSync(htmlPath, 'utf8');
+      } else {
+        const response = await fetch(url, {
+          redirect: 'follow',
+          signal: AbortSignal.timeout(20000),
+          headers: { 'user-agent': 'Toolployee-localized-route-smoke/1.0' },
+        });
+        html = await response.text();
+        assert(response.ok, `${url}: HTTP ${response.status}`);
+      }
       assert(html.length > 1000, `${url}: unexpectedly small HTML response`);
       assert(!/Application error|Unhandled Runtime Error|Tool not found/i.test(html),
         `${url}: application/tool error marker found`);
 
       const lang = html.match(/<html[^>]*\blang=["']([^"']+)["']/i)?.[1]?.toLowerCase();
-      if (lang) {
-        assert(lang === locale || lang.startsWith(locale + '-'),
-          `${url}: html lang is ${lang}, expected ${locale}`);
-      }
+      assert(lang, url + ': html lang is missing');
+      assert(lang === locale || lang.startsWith(locale + '-'),
+        `${url}: html lang is ${lang}, expected ${locale}`);
 
       const dir = html.match(/<html[^>]*\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
       if (locale === 'ar') {
         assert(dir === 'rtl', url + ': Arabic page is not RTL');
+      } else if (locale !== 'en') {
+        assert(dir === 'ltr', url + ': localized page is not LTR');
       } else if (dir) {
-        assert(dir === 'ltr', url + ': unexpected dir=' + dir);
+        assert(dir === 'ltr', url + ': English page has unexpected dir=' + dir);
       }
 
       // Check indexable SEO output, not only HTTP reachability.
@@ -75,13 +84,36 @@ async function check(url, locale) {
       const canonicalHref = canonicalTag ? attribute(canonicalTag, 'href') : '';
       assert(canonicalHref, url + ': canonical link is missing');
       const canonicalUrl = new URL(canonicalHref, BASE_URL);
+      const expectedOrigin = new URL(BASE_URL).origin;
+      assert(canonicalUrl.origin === expectedOrigin,
+        url + ': canonical host points to ' + canonicalUrl.origin + ', expected ' + expectedOrigin);
       assert(canonicalUrl.pathname.replace(/\/$/, '') === new URL(url).pathname.replace(/\/$/, ''),
         url + ': canonical path points to ' + canonicalUrl.pathname);
 
       const hreflangTags = tags.filter((tag) =>
         tag.startsWith('<link') && attribute(tag, 'hreflang'));
-      assert(hreflangTags.length >= LOCALES.length,
-        url + ': expected at least ' + LOCALES.length + ' hreflang alternates, found ' + hreflangTags.length);
+      const expectedHreflangs = {
+        en: 'en', pt: 'pt-BR', es: 'es', de: 'de', fr: 'fr', it: 'it',
+        ja: 'ja', ko: 'ko', zh: 'zh-CN', ru: 'ru', ar: 'ar', hi: 'hi',
+      };
+      const alternates = new Map();
+      for (const tag of hreflangTags) {
+        const hreflang = attribute(tag, 'hreflang');
+        const href = attribute(tag, 'href');
+        if (hreflang && href) alternates.set(hreflang.toLowerCase(), new URL(href, BASE_URL));
+      }
+      const slug = new URL(url).pathname.split('/').filter(Boolean).at(-1);
+      for (const code of LOCALES) {
+        const language = expectedHreflangs[code];
+        const alternate = alternates.get(language.toLowerCase());
+        assert(alternate, url + ': missing hreflang alternate ' + language);
+        assert(alternate.origin === expectedOrigin,
+          url + ': hreflang ' + language + ' points to ' + alternate.origin);
+        const expectedPath = code === 'en' ? `/tools/${slug}/` : `/${code}/tools/${slug}/`;
+        assert(alternate.pathname.replace(/\/$/, '') === expectedPath.replace(/\/$/, ''),
+          url + ': hreflang ' + language + ' points to ' + alternate.pathname +
+          ', expected ' + expectedPath);
+      }
 
       const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
         ?.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim();
@@ -94,7 +126,7 @@ async function check(url, locale) {
 
       return;
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (LOCAL_EXPORT || attempt === 3) throw error;
       await sleep(500 * attempt);
     }
   }
@@ -104,7 +136,7 @@ async function main() {
   const expected = LOCALES.length * TOOL_SLUGS.length;
   assert(TOOL_SLUGS.length === 112, `Expected 112 localized tools, found ${TOOL_SLUGS.length}`);
 
-  console.log(`Checking ${expected} localized tool routes (${LOCALES.length} locales × ${TOOL_SLUGS.length} tools) on ${BASE_URL}`);
+  console.log(`Checking ${expected} localized tool routes (${LOCALES.length} locales × ${TOOL_SLUGS.length} tools) on ${LOCAL_EXPORT ? 'the generated static export (out/)' : BASE_URL}`);
 
   const failures = [];
   let cursor = 0;
@@ -114,6 +146,7 @@ async function main() {
     while (true) {
       const index = cursor++;
       if (index >= expected) return;
+      if (index % 100 === 0) console.log(`Route smoke progress: ${index + 1}/${expected}`);
 
       const locale = LOCALES[Math.floor(index / TOOL_SLUGS.length)];
       const slug = TOOL_SLUGS[index % TOOL_SLUGS.length];
@@ -132,7 +165,8 @@ async function main() {
 
   const passed = expected - failures.length;
   console.log(JSON.stringify({
-    baseUrl: BASE_URL,
+    baseUrl: LOCAL_EXPORT ? 'out/' : BASE_URL,
+    mode: LOCAL_EXPORT ? 'static-export' : 'http',
     locales: LOCALES.length,
     tools: TOOL_SLUGS.length,
     tested: expected,
@@ -142,7 +176,7 @@ async function main() {
   }, null, 2));
 
   if (failures.length) process.exit(1);
-  console.log(`GREEN: all ${expected} localized tool routes are reachable and render without application errors.`);
+  console.log(`GREEN: all ${expected} localized tool routes have valid generated HTML and SEO output.`);
 }
 
 main().catch((error) => {
