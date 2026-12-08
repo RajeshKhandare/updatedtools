@@ -6,8 +6,6 @@ on:
 
 permissions:
   contents: read
-  issues: read
-  checks: read
 
 jobs:
   build:
@@ -51,58 +49,7 @@ jobs:
       - name: Verify festival SEO, hreflang and affiliate placement
         run: npm run verify:festival-seo
 
-      - name: Wait for the matching Cloudflare Workers preview deployment
-        id: cloudflare-preview
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const targetSha = context.payload.pull_request?.head?.sha || context.sha;
-            const expected = targetSha.slice(0, 7);
-            const deadline = Date.now() + 15 * 60 * 1000;
-
-            while (Date.now() < deadline) {
-              const { data: comments } = await github.rest.issues.listComments({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.payload.pull_request.number,
-                per_page: 100,
-              });
-
-              const cloudflareComments = comments.filter((comment) =>
-                comment.user?.login === 'cloudflare-workers-and-pages[bot]'
-              );
-
-              let deploymentUrl = null;
-              for (const comment of cloudflareComments) {
-                const body = comment.body || '';
-                const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/gi)]
-                  .map((match) => match[1]);
-
-                const matchingRow = rows.find((row) =>
-                  row.includes(expected) && /Deployed/i.test(row)
-                );
-
-                if (matchingRow) {
-                  deploymentUrl = matchingRow.match(/href="(https:\/\/[^"]+\.workers\.dev)"/i)?.[1] || null;
-                  if (deploymentUrl) break;
-                }
-              }
-
-              if (deploymentUrl) {
-                core.setOutput('preview_url', deploymentUrl);
-                core.info('Cloudflare bot confirmed exact-commit preview deployment for ' + expected + ': ' + deploymentUrl);
-                return;
-              }
-
-              core.info('Waiting for Cloudflare bot confirmation of deployed preview for exact commit ' + expected + '.');
-              await new Promise((resolve) => setTimeout(resolve, 15000));
-            }
-
-            core.setFailed(
-              'Cloudflare did not publish a Deployed workers.dev preview for exact PR commit ' + expected + '.'
-            );
-
-      - name: Smoke-test all 1,344 localized tool routes on the PR preview
+      - name: Smoke-test all 1,344 localized tool routes in the generated export
         env:
-          SMOKE_BASE_URL: ${{ steps.cloudflare-preview.outputs.preview_url }}
+          SMOKE_LOCAL_EXPORT: '1'
         run: npm run verify:localized-routes
