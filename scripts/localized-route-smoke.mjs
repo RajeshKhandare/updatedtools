@@ -29,7 +29,7 @@ async function check(url, locale) {
     try {
       let html;
       if (LOCAL_EXPORT) {
-        const routePath = new URL(url).pathname.replace(/^\\/+|\\/+$/g, '');
+        const routePath = new URL(url).pathname.replace(/^\/+|\/+$/g, '');
         const htmlPath = path.join(process.cwd(), 'out', routePath, 'index.html');
         assert(fs.existsSync(htmlPath), `${url}: static export file is missing (${htmlPath})`);
         html = fs.readFileSync(htmlPath, 'utf8');
