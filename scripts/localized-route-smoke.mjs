@@ -83,7 +83,7 @@ async function check(url, locale) {
       const expectedOrigin = new URL(BASE_URL).origin;
       assert(canonicalUrl.origin === expectedOrigin,
         url + ': canonical host points to ' + canonicalUrl.origin + ', expected ' + expectedOrigin);
-      assert(canonicalUrl.pathname.replace(/\\/$/, '') === new URL(url).pathname.replace(/\\/$/, ''),
+      assert(canonicalUrl.pathname.replace(/\/$/, '') === new URL(url).pathname.replace(/\/$/, ''),
         url + ': canonical path points to ' + canonicalUrl.pathname);
 
       const hreflangTags = tags.filter((tag) =>
@@ -106,7 +106,7 @@ async function check(url, locale) {
         assert(alternate.origin === expectedOrigin,
           url + ': hreflang ' + language + ' points to ' + alternate.origin);
         const expectedPath = code === 'en' ? `/tools/${slug}/` : `/${code}/tools/${slug}/`;
-        assert(alternate.pathname.replace(/\\/$/, '') === expectedPath.replace(/\\/$/, ''),
+        assert(alternate.pathname.replace(/\/$/, '') === expectedPath.replace(/\/$/, ''),
           url + ': hreflang ' + language + ' points to ' + alternate.pathname +
           ', expected ' + expectedPath);
       }
