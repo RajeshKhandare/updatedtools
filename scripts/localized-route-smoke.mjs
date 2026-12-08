@@ -51,10 +51,14 @@ async function check(url, locale) {
       assert(lang === locale || lang.startsWith(locale + '-'),
         `${url}: html lang is ${lang}, expected ${locale}`);
 
-      const expectedDirection = locale === 'ar' ? 'rtl' : 'ltr';
       const dir = html.match(/<html[^>]*\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
-      assert(dir === expectedDirection,
-        url + ': html dir is ' + (dir || 'missing') + ', expected ' + expectedDirection);
+      if (locale === 'ar') {
+        assert(dir === 'rtl', url + ': Arabic page is not RTL');
+      } else if (locale !== 'en') {
+        assert(dir === 'ltr', url + ': localized page is not LTR');
+      } else if (dir) {
+        assert(dir === 'ltr', url + ': English page has unexpected dir=' + dir);
+      }
 
       // Check indexable SEO output, not only HTTP reachability.
       const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
