@@ -1,8 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import fs from 'node:fs';
+import path from 'node:path';
 
+const LOCAL_EXPORT = process.env.SMOKE_LOCAL_EXPORT === '1';
 const BASE_URL = (
   process.env.SMOKE_BASE_URL ||
-  'https://updatedtools.rajeshkhandare788.workers.dev'
+  'https://toolployee.com'
 ).replace(/\/$/, '');
 
 const LOCALES = [
@@ -25,15 +28,21 @@ function assert(condition, message) {
 async function check(url, locale) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const response = await fetch(url, {
-        redirect: 'follow',
-        signal: AbortSignal.timeout(20000),
-        headers: { 'user-agent': 'Toolployee-localized-route-smoke/1.0' },
-      });
-
-      const html = await response.text();
-
-      assert(response.ok, `${url}: HTTP ${response.status}`);
+      let html;
+      if (LOCAL_EXPORT) {
+        const routePath = new URL(url).pathname.replace(/^\\/+|\\/+$/g, '');
+        const htmlPath = path.join(process.cwd(), 'out', routePath, 'index.html');
+        assert(fs.existsSync(htmlPath), `${url}: static export file is missing (${htmlPath})`);
+        html = fs.readFileSync(htmlPath, 'utf8');
+      } else {
+        const response = await fetch(url, {
+          redirect: 'follow',
+          signal: AbortSignal.timeout(20000),
+          headers: { 'user-agent': 'Toolployee-localized-route-smoke/1.0' },
+        });
+        html = await response.text();
+        assert(response.ok, `${url}: HTTP ${response.status}`);
+      }
       assert(html.length > 1000, `${url}: unexpectedly small HTML response`);
       assert(!/Application error|Unhandled Runtime Error|Tool not found/i.test(html),
         `${url}: application/tool error marker found`);
@@ -104,7 +113,7 @@ async function main() {
   const expected = LOCALES.length * TOOL_SLUGS.length;
   assert(TOOL_SLUGS.length === 112, `Expected 112 localized tools, found ${TOOL_SLUGS.length}`);
 
-  console.log(`Checking ${expected} localized tool routes (${LOCALES.length} locales × ${TOOL_SLUGS.length} tools) on ${BASE_URL}`);
+  console.log(`Checking ${expected} localized tool routes (${LOCALES.length} locales × ${TOOL_SLUGS.length} tools) on ${LOCAL_EXPORT ? 'the generated static export (out/)' : BASE_URL}`);
 
   const failures = [];
   let cursor = 0;
@@ -132,7 +141,8 @@ async function main() {
 
   const passed = expected - failures.length;
   console.log(JSON.stringify({
-    baseUrl: BASE_URL,
+    baseUrl: LOCAL_EXPORT ? 'out/' : BASE_URL,
+    mode: LOCAL_EXPORT ? 'static-export' : 'http',
     locales: LOCALES.length,
     tools: TOOL_SLUGS.length,
     tested: expected,
@@ -142,7 +152,7 @@ async function main() {
   }, null, 2));
 
   if (failures.length) process.exit(1);
-  console.log(`GREEN: all ${expected} localized tool routes are reachable and render without application errors.`);
+  console.log(`GREEN: all ${expected} localized tool routes have valid generated HTML and SEO output.`);
 }
 
 main().catch((error) => {
