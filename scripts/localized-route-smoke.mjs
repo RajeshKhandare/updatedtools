@@ -46,13 +46,13 @@ async function check(url, locale) {
       assert(!/Application error|Unhandled Runtime Error|Tool not found/i.test(html),
         `${url}: application/tool error marker found`);
 
-      const lang = html.match(/<html[^>]*\\blang=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      const lang = html.match(/<html[^>]*\blang=["']([^"']+)["']/i)?.[1]?.toLowerCase();
       assert(lang, url + ': html lang is missing');
       assert(lang === locale || lang.startsWith(locale + '-'),
         `${url}: html lang is ${lang}, expected ${locale}`);
 
       const expectedDirection = locale === 'ar' ? 'rtl' : 'ltr';
-      const dir = html.match(/<html[^>]*\\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      const dir = html.match(/<html[^>]*\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
       assert(dir === expectedDirection,
         url + ': html dir is ' + (dir || 'missing') + ', expected ' + expectedDirection);
 
