@@ -102,7 +102,7 @@ async function check(url, locale) {
 
       return;
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (LOCAL_EXPORT || attempt === 3) throw error;
       await sleep(500 * attempt);
     }
   }
@@ -122,6 +122,7 @@ async function main() {
     while (true) {
       const index = cursor++;
       if (index >= expected) return;
+      if (index % 100 === 0) console.log(`Route smoke progress: ${index + 1}/${expected}`);
 
       const locale = LOCALES[Math.floor(index / TOOL_SLUGS.length)];
       const slug = TOOL_SLUGS[index % TOOL_SLUGS.length];
