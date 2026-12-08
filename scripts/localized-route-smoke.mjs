@@ -15,7 +15,6 @@ const LOCALES = [
 
 // English is the default site locale and intentionally uses /tools/*. Other locales use /<locale>/tools/*.
 
-const fs = await import('node:fs');
 const registrySource = fs.readFileSync('data/toolsRegistry.ts', 'utf8');
 const TOOL_SLUGS = [...registrySource.matchAll(/slug:\s*'([^']+)'[\s\S]*?category:\s*'([^']+)'/g)]
   .filter(([, , category]) => category !== 'Festival')
