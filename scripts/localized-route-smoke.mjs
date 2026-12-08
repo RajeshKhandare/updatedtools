@@ -46,18 +46,15 @@ async function check(url, locale) {
       assert(!/Application error|Unhandled Runtime Error|Tool not found/i.test(html),
         `${url}: application/tool error marker found`);
 
-      const lang = html.match(/<html[^>]*\blang=["']([^"']+)["']/i)?.[1]?.toLowerCase();
-      if (lang) {
-        assert(lang === locale || lang.startsWith(locale + '-'),
-          `${url}: html lang is ${lang}, expected ${locale}`);
-      }
+      const lang = html.match(/<html[^>]*\\blang=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      assert(lang, url + ': html lang is missing');
+      assert(lang === locale || lang.startsWith(locale + '-'),
+        `${url}: html lang is ${lang}, expected ${locale}`);
 
-      const dir = html.match(/<html[^>]*\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
-      if (locale === 'ar') {
-        assert(dir === 'rtl', url + ': Arabic page is not RTL');
-      } else if (dir) {
-        assert(dir === 'ltr', url + ': unexpected dir=' + dir);
-      }
+      const expectedDirection = locale === 'ar' ? 'rtl' : 'ltr';
+      const dir = html.match(/<html[^>]*\\bdir=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      assert(dir === expectedDirection,
+        url + ': html dir is ' + (dir || 'missing') + ', expected ' + expectedDirection);
 
       // Check indexable SEO output, not only HTTP reachability.
       const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
@@ -83,13 +80,36 @@ async function check(url, locale) {
       const canonicalHref = canonicalTag ? attribute(canonicalTag, 'href') : '';
       assert(canonicalHref, url + ': canonical link is missing');
       const canonicalUrl = new URL(canonicalHref, BASE_URL);
-      assert(canonicalUrl.pathname.replace(/\/$/, '') === new URL(url).pathname.replace(/\/$/, ''),
+      const expectedOrigin = new URL(BASE_URL).origin;
+      assert(canonicalUrl.origin === expectedOrigin,
+        url + ': canonical host points to ' + canonicalUrl.origin + ', expected ' + expectedOrigin);
+      assert(canonicalUrl.pathname.replace(/\\/$/, '') === new URL(url).pathname.replace(/\\/$/, ''),
         url + ': canonical path points to ' + canonicalUrl.pathname);
 
       const hreflangTags = tags.filter((tag) =>
         tag.startsWith('<link') && attribute(tag, 'hreflang'));
-      assert(hreflangTags.length >= LOCALES.length,
-        url + ': expected at least ' + LOCALES.length + ' hreflang alternates, found ' + hreflangTags.length);
+      const expectedHreflangs = {
+        en: 'en', pt: 'pt-BR', es: 'es', de: 'de', fr: 'fr', it: 'it',
+        ja: 'ja', ko: 'ko', zh: 'zh-CN', ru: 'ru', ar: 'ar', hi: 'hi',
+      };
+      const alternates = new Map();
+      for (const tag of hreflangTags) {
+        const hreflang = attribute(tag, 'hreflang');
+        const href = attribute(tag, 'href');
+        if (hreflang && href) alternates.set(hreflang.toLowerCase(), new URL(href, BASE_URL));
+      }
+      const slug = new URL(url).pathname.split('/').filter(Boolean).at(-1);
+      for (const code of LOCALES) {
+        const language = expectedHreflangs[code];
+        const alternate = alternates.get(language.toLowerCase());
+        assert(alternate, url + ': missing hreflang alternate ' + language);
+        assert(alternate.origin === expectedOrigin,
+          url + ': hreflang ' + language + ' points to ' + alternate.origin);
+        const expectedPath = code === 'en' ? `/tools/${slug}/` : `/${code}/tools/${slug}/`;
+        assert(alternate.pathname.replace(/\\/$/, '') === expectedPath.replace(/\\/$/, ''),
+          url + ': hreflang ' + language + ' points to ' + alternate.pathname +
+          ', expected ' + expectedPath);
+      }
 
       const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
         ?.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim();
