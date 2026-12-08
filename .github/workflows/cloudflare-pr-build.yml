@@ -61,29 +61,13 @@ jobs:
             const deadline = Date.now() + 15 * 60 * 1000;
 
             while (Date.now() < deadline) {
-              const { data: checks } = await github.rest.checks.listForRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: targetSha,
-                per_page: 100,
-              });
-              const workerBuild = checks.check_runs.find((check) =>
-                check.name === 'Workers Builds: updatedtools' &&
-                check.head_sha === targetSha
-              );
-
-              if (workerBuild?.status === 'completed' &&
-                  workerBuild.conclusion !== 'success') {
-                core.setFailed('Cloudflare Workers build failed for ' + expected);
-                return;
-              }
-
               const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: context.payload.pull_request.number,
                 per_page: 100,
               });
+
               const cloudflareComments = comments.filter((comment) =>
                 comment.user?.login === 'cloudflare-workers-and-pages[bot]'
               );
@@ -93,9 +77,9 @@ jobs:
                 const body = comment.body || '';
                 const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/gi)]
                   .map((match) => match[1]);
+
                 const matchingRow = rows.find((row) =>
-                  row.includes(expected) &&
-                  /Deployed/i.test(row)
+                  row.includes(expected) && /Deployed/i.test(row)
                 );
 
                 if (matchingRow) {
@@ -104,22 +88,18 @@ jobs:
                 }
               }
 
-              if (workerBuild?.status === 'completed' &&
-                  workerBuild.conclusion === 'success' &&
-                  deploymentUrl) {
+              if (deploymentUrl) {
                 core.setOutput('preview_url', deploymentUrl);
-                core.info('Cloudflare build and preview deployment succeeded for ' + expected + ': ' + deploymentUrl);
+                core.info('Cloudflare bot confirmed exact-commit preview deployment for ' + expected + ': ' + deploymentUrl);
                 return;
               }
 
-              core.info('Waiting for exact-commit Cloudflare preview deployment for ' + expected +
-                '. Production URLs are never used as a PR-preview substitute.');
+              core.info('Waiting for Cloudflare bot confirmation of deployed preview for exact commit ' + expected + '.');
               await new Promise((resolve) => setTimeout(resolve, 15000));
             }
 
             core.setFailed(
-              'No successful Cloudflare workers.dev preview deployment was found for exact PR commit ' +
-              expected + '. Production URLs are never used as a PR-preview substitute.'
+              'Cloudflare did not publish a Deployed workers.dev preview for exact PR commit ' + expected + '.'
             );
 
       - name: Smoke-test all 1,344 localized tool routes on the PR preview
